@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/logs"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Server logs are returned', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json()).to.have.property('logs');
+      });
+    language: text/javascript
+order: 9000

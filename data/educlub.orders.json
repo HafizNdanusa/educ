@@ -1,0 +1,20 @@
+[{
+  "_id": "6b1292aaeda8a77e1c35d74f",
+  "name": "jdjdjjd",
+  "phone": "88478993",
+  "lessonIDs": [
+    "65f1a011a84f3c0018a10004"
+  ],
+  "items": [
+    {
+      "lessonId": "65f1a011a84f3c0018a10004",
+      "subject": "Chess Strategy Club",
+      "location": "Westminster",
+      "price": 20,
+      "quantity": 1
+    }
+  ],
+  "totalPrice": 20,
+  "totalSpaces": 1,
+  "createdAt": "2026-12-04T10:15:06.548Z"
+}]

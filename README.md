@@ -2,15 +2,9 @@
 <img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
 </div>
 
-# Run and deploy your AI Studio app
-
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/c4c72f78-3606-4d2a-82da-c6076021a565
-
 ## Run Locally
 
-**Prerequisites:**  Node.js
+
 
 
 1. Install dependencies:
@@ -22,3 +16,7 @@ View your app in AI Studio: https://ai.studio/apps/c4c72f78-3606-4d2a-82da-c6076
 ## Deploy to Render
 
 Create a new Blueprint from this repository in Render. The [render.yaml](render.yaml) configures the Node web service; provide `MONGODB_URI` and `GEMINI_API_KEY` when prompted or in the service's Environment settings. Keep these values in Render's environment settings, not in the repository.
+
+## Test with Postman
+
+The [EduClub API collection](postman/collections/EduClub%20API/.resources/definition.yaml) and [EduClub Local environment](postman/environments/EduClub%20Local.environment.yaml) are registered in the Postman workspace's Local View. Start the app with `npm run dev`, select the `EduClub Local` environment, then send `List Lessons` first to populate `lessonId`. The order and contact requests create records, so use the local environment or a dedicated test deployment rather than production data.

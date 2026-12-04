@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/lessons/{{lessonId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "spaces": 5
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Lesson spaces are updated', function () {
+        pm.response.to.have.status(200);
+      });
+    language: text/javascript
+order: 4000

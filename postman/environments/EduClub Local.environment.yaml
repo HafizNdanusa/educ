@@ -1,0 +1,10 @@
+name: EduClub Local
+values:
+  - key: baseUrl
+    value: 'http://localhost:3000'
+  - key: searchTerm
+    value: science
+  - key: lessonId
+    value: ''
+  - key: orderId
+    value: ''

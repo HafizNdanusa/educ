@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/api/contact"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Postman Tester",
+      "email": "postman@example.com",
+      "phone": "5551234567",
+      "subject": "API test",
+      "message": "Testing the EduClub contact API with Postman."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Contact inquiry is created', function () {
+        pm.response.to.have.status(201);
+      });
+    language: text/javascript
+order: 7000

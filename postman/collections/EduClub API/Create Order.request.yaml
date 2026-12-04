@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Postman Tester",
+      "phone": "5551234567",
+      "lessonIDs": ["{{lessonId}}"],
+      "items": [],
+      "totalPrice": 0
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Order is created', function () {
+        pm.response.to.have.status(201);
+      });
+      const response = pm.response.json();
+      if (response.orderId) {
+        pm.environment.set('orderId', response.orderId);
+      }
+    language: text/javascript
+order: 5000
