@@ -1,0 +1,215 @@
+{
+  "lessons": [
+    {
+      "_id": "65f1a011a84f3c0018a10001",
+      "subject": "Mathematics & Olympiad",
+      "location": "Hendon",
+      "price": 25,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/math.jpg",
+      "rating": 4.9,
+      "reviewsCount": 38,
+      "category": "STEM",
+      "dayTime": "Tuesdays · 16:30 - 18:00",
+      "description": "Advanced problem solving, mental math strategies, and competition preparation."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10002",
+      "subject": "Robotics & Coding",
+      "location": "Camden",
+      "price": 40,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/robotics.jpg",
+      "rating": 5,
+      "reviewsCount": 44,
+      "category": "Tech",
+      "dayTime": "Thursdays · 17:00 - 18:30",
+      "description": "Hands-on microcontroller programming, sensor circuits, and autonomous vehicle builds."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10003",
+      "subject": "Fine Arts & Painting",
+      "location": "Kensington",
+      "price": 30,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/art.jpg",
+      "rating": 4.8,
+      "reviewsCount": 29,
+      "category": "Creative",
+      "dayTime": "Wednesdays · 16:00 - 17:30",
+      "description": "Color theory, acrylic painting techniques, sketching, and sculptural crafts."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10004",
+      "subject": "Chess Strategy Club",
+      "location": "Westminster",
+      "price": 20,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/chess.jpg",
+      "rating": 4.9,
+      "reviewsCount": 52,
+      "category": "Strategy",
+      "dayTime": "Mondays · 16:30 - 17:45",
+      "description": "Tactics, opening gambits, endgame mastery, and weekly rated tournaments."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10005",
+      "subject": "Science Explorers Lab",
+      "location": "Greenwich",
+      "price": 35,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/science.jpg",
+      "rating": 4.9,
+      "reviewsCount": 31,
+      "category": "STEM",
+      "dayTime": "Fridays · 16:30 - 18:00",
+      "description": "Hands-on chemistry reactions, physics experiments, and microscopic biology."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10006",
+      "subject": "Junior Swim Academy",
+      "location": "Islington",
+      "price": 28,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/swimming.jpg",
+      "rating": 4.7,
+      "reviewsCount": 27,
+      "category": "Athletics",
+      "dayTime": "Saturdays · 10:00 - 11:15",
+      "description": "Stroke perfection, endurance building, and water safety certified coaching."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10007",
+      "subject": "Youth Drama & Theatre",
+      "location": "Chelsea",
+      "price": 32,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/drama.jpg",
+      "rating": 4.8,
+      "reviewsCount": 23,
+      "category": "Creative",
+      "dayTime": "Wednesdays · 17:00 - 18:30",
+      "description": "Voice projection, improvisational theatre games, and term-end stage performance."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10008",
+      "subject": "Classical Piano & Music",
+      "location": "Richmond",
+      "price": 45,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/music.jpg",
+      "rating": 5,
+      "reviewsCount": 20,
+      "category": "Music",
+      "dayTime": "Mondays · 17:00 - 18:15",
+      "description": "Individual and small-group classical technique, rhythm reading, and performance."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10009",
+      "subject": "Karate & Martial Arts",
+      "location": "Stratford",
+      "price": 22,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/swimming.jpg",
+      "rating": 4.9,
+      "reviewsCount": 36,
+      "category": "Athletics",
+      "dayTime": "Tuesdays · 17:15 - 18:30",
+      "description": "Traditional Shotokan forms, balance, discipline, and belt grading progression."
+    },
+    {
+      "_id": "65f1a011a84f3c0018a10010",
+      "subject": "Creative Writing Workshop",
+      "location": "Hampstead",
+      "price": 26,
+      "spaces": 5,
+      "initialSpaces": 5,
+      "image": "/images/math.jpg",
+      "rating": 4.8,
+      "reviewsCount": 17,
+      "category": "Creative",
+      "dayTime": "Thursdays · 16:30 - 17:45",
+      "description": "Story arcs, poetic devices, character development, and publishing student anthologies."
+    }
+  ],
+  "orders": [
+    {
+      "_id": "6ad5b8f0533f2ac75d289e06",
+      "name": "Alice Smith",
+      "phone": "07911123456",
+      "lessonIDs": [
+        "65f1a011a84f3c0018a10002"
+      ],
+      "items": [
+        {
+          "lessonId": "65f1a011a84f3c0018a10002",
+          "subject": "Robotics & Coding",
+          "location": "Camden",
+          "price": 40,
+          "quantity": 1
+        }
+      ],
+      "totalPrice": 40,
+      "totalSpaces": 1,
+      "createdAt": "2026-10-19T06:30:08.485Z"
+    },
+    {
+      "_id": "6af5921a8d15688f511c933d",
+      "name": "Alice Smith",
+      "phone": "07123456789",
+      "lessonIDs": [
+        "65f1a011a84f3c0018a10001"
+      ],
+      "items": [
+        {
+          "lessonId": "65f1a011a84f3c0018a10001",
+          "subject": "Mathematics & Olympiad",
+          "location": "Hendon",
+          "price": 25,
+          "quantity": 1
+        }
+      ],
+      "totalPrice": 25,
+      "totalSpaces": 1,
+      "createdAt": "2026-11-12T10:16:58.034Z"
+    }
+  ],
+  "contacts": [
+    {
+      "_id": "6aedd57156a7907689055852",
+      "name": "Sarah Jenkins",
+      "email": "sarah.jenkins@example.co.uk",
+      "phone": "07700900123",
+      "subject": "Enrolment Assistance",
+      "message": "Hello, I would like to inquire about enrolling two siblings into the Hendon Mathematics cohort.",
+      "createdAt": "2026-11-06T13:26:09.105Z"
+    },
+    {
+      "_id": "6af591010f5b4058233a5b82",
+      "name": "Atlas Test User",
+      "email": "test@example.com",
+      "phone": "",
+      "subject": "General Inquiry",
+      "message": "Testing MongoDB Atlas integration connection.",
+      "createdAt": "2026-11-12T10:12:17.504Z"
+    },
+    {
+      "_id": "6af59212ec2aa69394157831",
+      "name": "Atlas Parent",
+      "email": "parent@example.com",
+      "phone": "",
+      "subject": "General Inquiry",
+      "message": "Testing live MongoDB Atlas cluster contact persistence.",
+      "createdAt": "2026-11-12T10:16:50.294Z"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "EduClub - After-School Activities & Lessons",
+  "description": "Full-stack Vue.js and Node.js/Express web application with MongoDB for booking after-school classes and activities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
