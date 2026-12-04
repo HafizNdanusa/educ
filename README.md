@@ -15,6 +15,10 @@ View your app in AI Studio: https://ai.studio/apps/c4c72f78-3606-4d2a-82da-c6076
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. Set `GEMINI_API_KEY` and `MONGODB_URI` in [.env](.env), using [.env.example](.env.example) as a template
 3. Run the app:
    `npm run dev`
+
+## Deploy to Render
+
+Create a new Blueprint from this repository in Render. The [render.yaml](render.yaml) configures the Node web service; provide `MONGODB_URI` and `GEMINI_API_KEY` when prompted or in the service's Environment settings. Keep these values in Render's environment settings, not in the repository.

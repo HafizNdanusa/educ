@@ -13,7 +13,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 // Enable CORS and JSON parsing
 app.use(cors());
@@ -341,7 +341,7 @@ function saveDatabase(data: DatabaseSchema): void {
 let db = loadDatabase();
 
 // MongoDB Atlas Cluster Configuration
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://sniperfx0707_db_user:gEwlKg1r7aRf0VtB@cluster1.54fb9ny.mongodb.net/educlub?retryWrites=true&w=majority";
+const MONGODB_URI = process.env.MONGODB_URI || '';
 const DB_NAME = 'educlub';
 
 let mongoClient: MongoClient | null = null;
@@ -782,7 +782,7 @@ async function startServer() {
     });
   }
 
-  const portNum = Number(PORT) || 3000;
+  const portNum = PORT;
   app.listen(portNum, '0.0.0.0', async () => {
     console.log(`EduClub Node/Express server running on http://0.0.0.0:${portNum}`);
     console.log(`Logger middleware active. Static files served at /images/*`);
