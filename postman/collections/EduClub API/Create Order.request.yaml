@@ -9,14 +9,12 @@ body:
     {
       "name": "Postman Tester",
       "phone": "5551234567",
-      "lessonIDs": ["{{lessonId}}"],
-      "items": [],
-      "totalPrice": 0
+      "lessonIDs": ["{{lessonId}}"]
     }
 scripts:
   - type: afterResponse
     code: |-
-      pm.test('Order is created', function () {
+      pm.test('Order is created with server-calculated details', function () {
         pm.response.to.have.status(201);
       });
       const response = pm.response.json();

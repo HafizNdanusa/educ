@@ -422,7 +422,7 @@
                     />
                     <button 
                       v-if="searchQuery"
-                      @click="searchQuery = ''; filterLessons()"
+                      @click="clearSearchQuery"
                       class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     >
                       <X class="w-4 h-4" />
@@ -456,7 +456,7 @@
               <div class="lg:col-span-5 relative">
                 <div class="relative rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-slate-100 aspect-4/3">
                   <img
-                    src="/images/robotics.jpg"
+                    :src="`${API_BASE}/images/robotics.jpg`"
                     alt="Students in robotics workshop"
                     referrerPolicy="no-referrer"
                     class="w-full h-full object-cover"
@@ -563,7 +563,7 @@
               <div v-if="searchQuery" class="flex items-center gap-2 text-xs text-slate-600">
                 <span>Filter: &ldquo;<strong>{{ searchQuery }}</strong>&rdquo;</span>
                 <button 
-                  @click="searchQuery = ''; filterLessons()" 
+                  @click="clearSearchQuery"
                   class="text-indigo-600 hover:text-indigo-800 underline font-medium"
                 >
                   Clear search
@@ -584,12 +584,14 @@
           <!-- Empty State -->
           <div v-else-if="filteredAndSortedLessons.length === 0" class="text-center py-16 bg-white rounded-xl border border-slate-200 p-8">
             <BookOpen class="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <h3 class="text-base font-semibold text-slate-900">No matching activities found</h3>
+            <h3 class="text-base font-semibold text-slate-900">
+              {{ searchQuery.trim() ? 'No lessons found' : 'No matching activities found' }}
+            </h3>
             <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
               We couldn't find any lessons matching &ldquo;{{ searchQuery }}&rdquo; in {{ selectedLocation }}. Try searching for Math, Robotics, or London.
             </p>
             <button
-              @click="searchQuery = ''; selectedLocation = 'All'; filterLessons()"
+              @click="clearSearchQuery(); selectedLocation = 'All'; filterLessons()"
               class="mt-4 px-4 py-2 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors"
             >
               Reset Filters
@@ -607,7 +609,7 @@
                 <!-- Image Slot with Fallback -->
                 <div class="relative aspect-4/3 bg-slate-100 overflow-hidden">
                   <img
-                    :src="lesson.image"
+                    :src="`${API_BASE}${lesson.image}`"
                     :alt="lesson.subject"
                     referrerPolicy="no-referrer"
                     class="w-full h-full object-cover transition-transform duration-300 hover:scale-102"
@@ -803,7 +805,7 @@
                 >
                   <div class="flex items-center gap-3 min-w-0">
                     <img
-                      :src="item.lesson.image"
+                      :src="`${API_BASE}${item.lesson.image}`"
                       :alt="item.lesson.subject"
                       referrerPolicy="no-referrer"
                       class="w-14 h-14 rounded-lg object-cover bg-slate-100 shrink-0 border border-slate-200"
@@ -993,11 +995,17 @@
           <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
             <Check class="w-6 h-6 stroke-3" />
           </div>
-          <h3 class="text-xl font-bold tracking-tight text-slate-900">Enrolment Confirmed!</h3>
-          <p class="text-xs text-slate-500">
-            Your booking was successfully processed and recorded in MongoDB.
+          <h3 class="text-xl font-bold tracking-tight text-slate-900">
+            {{ orderCancelled ? 'Booking Cancelled' : 'Enrolment Confirmed!' }}
+          </h3>
+          <p class="text-xs text-slate-500" role="status">
+            {{ cancellationMessage || 'Your booking was successfully processed and recorded in MongoDB.' }}
           </p>
         </div>
+
+        <p v-if="cancellationError" class="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-3" role="alert">
+          {{ cancellationError }}
+        </p>
 
         <div class="p-4 bg-slate-50 rounded-xl border border-slate-100 space-y-3 text-xs">
           <div class="flex items-center justify-between pb-2 border-b border-slate-200/80">
@@ -1036,8 +1044,18 @@
         <!-- Modal Actions -->
         <div class="space-y-2 pt-1">
           <button
+            v-if="!orderCancelled"
+            @click="cancelBooking"
+            :disabled="cancellingOrder"
+            class="w-full py-2.5 px-4 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded-lg hover:bg-rose-100 disabled:opacity-50 transition-colors cursor-pointer flex items-center justify-center gap-2"
+          >
+            <X class="w-4 h-4" />
+            <span>{{ cancellingOrder ? 'Cancelling…' : 'Cancel Booking' }}</span>
+          </button>
+          <button
             @click="downloadReceipt"
-            class="w-full py-2.5 px-4 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
+            :disabled="orderCancelled"
+            class="w-full py-2.5 px-4 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
           >
             <Download class="w-4 h-4" />
             <span>Download Official Receipt (.txt)</span>
@@ -1094,6 +1112,10 @@ import {
   MessageSquare
 } from 'lucide-vue-next';
 
+const API_BASE = import.meta.env.PROD
+  ? 'https://educ-zdgo.onrender.com'
+  : 'http://localhost:3000';
+
 interface Lesson {
   _id: string;
   subject: string;
@@ -1132,6 +1154,7 @@ interface OrderConfirmation {
 // Reactive State
 const lessons = ref<Lesson[]>([]);
 const filteredLessons = ref<Lesson[]>([]);
+const searchResults = ref<Lesson[] | null>(null);
 const cart = ref<CartItem[]>([]);
 const showCart = ref(false);
 const showContact = ref(false);
@@ -1141,6 +1164,10 @@ const resetting = ref(false);
 const submittingOrder = ref(false);
 const orderConfirmation = ref<OrderConfirmation | null>(null);
 const checkoutError = ref('');
+const cancellingOrder = ref(false);
+const orderCancelled = ref(false);
+const cancellationMessage = ref('');
+const cancellationError = ref('');
 
 // Search & Filter State
 const searchQuery = ref('');
@@ -1251,25 +1278,19 @@ const cartTotalPrice = computed(() => {
   return cart.value.reduce((sum, item) => sum + item.lesson.price * item.quantity, 0);
 });
 
-// Universal origin-aware API fetch helper
-function getApiUrl(endpoint: string): string {
-  if (typeof window !== 'undefined' && window.location && window.location.origin) {
-    return `${window.location.origin}${endpoint}`;
-  }
-  return endpoint;
-}
-
 // Fetch lessons from Express / MongoDB backend
-async function fetchLessons() {
+async function fetchLessons(): Promise<boolean> {
   loading.value = true;
   try {
-    const res = await fetch(getApiUrl('/api/lessons'));
+    const res = await fetch(`${API_BASE}/api/lessons`);
     if (!res.ok) throw new Error('Failed to fetch lessons');
     const data = await res.json();
     lessons.value = data;
     filterLessons();
+    return true;
   } catch (err) {
     console.error('Error fetching lessons:', err);
+    return false;
   } finally {
     loading.value = false;
   }
@@ -1278,12 +1299,12 @@ async function fetchLessons() {
 // Fetch live logger entries from backend
 async function fetchServerLogs() {
   try {
-    const res = await fetch(getApiUrl('/api/logs'));
+    const res = await fetch(`${API_BASE}/api/logs`);
     if (res.ok) {
       const data = await res.json();
       serverLogs.value = data.logs || [];
     }
-    const healthRes = await fetch(getApiUrl('/api/health'));
+    const healthRes = await fetch(`${API_BASE}/api/health`);
     if (healthRes.ok) {
       const healthData = await healthRes.json();
       ordersCount.value = healthData.database?.collections?.orders || 0;
@@ -1294,34 +1315,60 @@ async function fetchServerLogs() {
 }
 
 // Search debounce timer
-let searchTimeout: any = null;
+let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+let searchRequestId = 0;
 function handleSearchInput() {
-  clearTimeout(searchTimeout);
-  // Perform immediate local filter for snappy feel, then fetch from server /api/lessons/search
+  if (searchTimeout !== null) clearTimeout(searchTimeout);
+  const query = searchQuery.value.trim();
+  const requestId = ++searchRequestId;
+  searchResults.value = null;
   filterLessons();
+
+  if (!query) {
+    searchTimeout = null;
+    return;
+  }
+
   searchTimeout = setTimeout(async () => {
-    if (searchQuery.value.trim()) {
-      try {
-        const res = await fetch(getApiUrl(`/api/lessons/search?q=${encodeURIComponent(searchQuery.value.trim())}`));
-        if (res.ok) {
-          const results = await res.json();
-          // Update filtered results while preserving local session cart deductions
-          applySpacesFromCatalog(results);
-          filterLessons();
-        }
-      } catch (e) {
-        console.error('Search API error:', e);
+    try {
+      const res = await fetch(`${API_BASE}/api/lessons/search?q=${encodeURIComponent(query)}`);
+      if (!res.ok) {
+        throw new Error(`Lesson search failed (${res.status})`);
       }
+
+      const results: Lesson[] = await res.json();
+      if (requestId !== searchRequestId || query !== searchQuery.value.trim()) return;
+      if (!Array.isArray(results)) {
+        throw new Error('Lesson search returned an invalid response.');
+      }
+
+      applySpacesFromCatalog(results);
+      searchResults.value = results;
+      filterLessons();
+    } catch (error) {
+      if (requestId === searchRequestId && query === searchQuery.value.trim()) {
+        console.error('Search API error:', error);
+      }
+    } finally {
+      if (requestId === searchRequestId) searchTimeout = null;
     }
   }, 250);
 }
 
-// Filter lessons based on search query and location
+function clearSearchQuery() {
+  searchQuery.value = '';
+  handleSearchInput();
+}
+
+// Filter lessons based on search results, query, and location
 function filterLessons() {
   const query = searchQuery.value.trim().toLowerCase();
-  filteredLessons.value = lessons.value.filter(lesson => {
+  const source = query && searchResults.value !== null
+    ? searchResults.value
+    : lessons.value;
+  filteredLessons.value = source.filter(lesson => {
     const matchesLocation = selectedLocation.value === 'All' || lesson.location.toLowerCase() === selectedLocation.value.toLowerCase();
-    const matchesSearch = !query ||
+    const matchesSearch = !query || searchResults.value !== null ||
       lesson.subject.toLowerCase().includes(query) ||
       lesson.location.toLowerCase().includes(query) ||
       lesson.category.toLowerCase().includes(query) ||
@@ -1334,9 +1381,8 @@ function filterLessons() {
 
 // Apply local deducted spaces to any refreshed array
 function applySpacesFromCatalog(sourceArray: Lesson[]) {
-  // Synchronize spaces with the main state
   sourceArray.forEach(remote => {
-    const local = lessons.value.find(l => l._id === remote._id);
+    const local = lessons.value.find(lesson => lesson._id === remote._id);
     if (local) {
       remote.spaces = local.spaces;
     }
@@ -1421,37 +1467,28 @@ function touchField(field: 'name' | 'phone') {
   checkoutTouched.value[field] = true;
 }
 
-// Submit Checkout Order (POST /api/orders and PUT /api/lessons/:id)
+// Submit Checkout Order (POST /api/orders)
 async function submitCheckout() {
   if (!canCheckout.value || submittingOrder.value) return;
 
   submittingOrder.value = true;
   try {
-    // 1. Prepare order payload
+    // The server resolves lesson details and reserves spaces from stored data.
     const lessonIDs: string[] = [];
-    const items = cart.value.map(c => {
+    cart.value.forEach(c => {
       for (let i = 0; i < c.quantity; i++) {
         lessonIDs.push(c.lesson._id);
       }
-      return {
-        lessonId: c.lesson._id,
-        subject: c.lesson.subject,
-        location: c.lesson.location,
-        price: c.lesson.price,
-        quantity: c.quantity
-      };
     });
 
     const orderPayload = {
       name: checkoutForm.value.name.trim(),
       phone: checkoutForm.value.phone.trim(),
-      lessonIDs,
-      items,
-      totalPrice: cartTotalPrice.value
+      lessonIDs
     };
 
-    // 2. POST order to Express backend
-    const orderRes = await fetch(getApiUrl('/api/orders'), {
+    // POST order to Express backend
+    const orderRes = await fetch(`${API_BASE}/api/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(orderPayload)
@@ -1464,17 +1501,13 @@ async function submitCheckout() {
 
     const orderData = await orderRes.json();
 
-    // 3. PUT request for each lesson to decrement spaces in MongoDB
-    for (const item of cart.value) {
-      await fetch(getApiUrl(`/api/lessons/${item.lesson._id}`), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spaces: item.lesson.spaces })
-      });
-    }
+    await fetchLessons();
 
-    // 4. Save confirmation modal info
+    // Save confirmation modal info
     orderConfirmation.value = orderData;
+    orderCancelled.value = false;
+    cancellationMessage.value = '';
+    cancellationError.value = '';
 
     // 5. Clear cart and reset form
     cart.value = [];
@@ -1491,11 +1524,43 @@ async function submitCheckout() {
   }
 }
 
+async function cancelBooking() {
+  const orderId = orderConfirmation.value?.orderId;
+  if (!orderId || cancellingOrder.value || orderCancelled.value) return;
+  if (!window.confirm('Are you sure you want to cancel this booking?')) return;
+
+  cancellingOrder.value = true;
+  cancellationError.value = '';
+  try {
+    const res = await fetch(`${API_BASE}/api/orders/${encodeURIComponent(orderId)}`, {
+      method: 'DELETE'
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to cancel booking. Please try again.');
+    }
+
+    orderCancelled.value = true;
+    cancellationMessage.value = data.message || 'Booking cancelled successfully. Spaces have been restored.';
+
+    if (!(await fetchLessons())) {
+      cancellationError.value = 'The booking was cancelled, but lesson availability could not be refreshed. Please reload the page.';
+    }
+    await fetchServerLogs();
+  } catch (err) {
+    cancellationError.value = err instanceof Error
+      ? err.message
+      : 'Failed to cancel booking. Please try again.';
+  } finally {
+    cancellingOrder.value = false;
+  }
+}
+
 // Reset Database (POST /api/lessons/reset)
 async function resetDatabase() {
   resetting.value = true;
   try {
-    const res = await fetch(getApiUrl('/api/lessons/reset'), { method: 'POST' });
+    const res = await fetch(`${API_BASE}/api/lessons/reset`, { method: 'POST' });
     if (res.ok) {
       const data = await res.json();
       lessons.value = data.lessons;
@@ -1513,7 +1578,7 @@ async function resetDatabase() {
 // Test REST API endpoint in test bench
 async function testEndpoint(endpoint: string) {
   try {
-    const res = await fetch(getApiUrl(endpoint));
+    const res = await fetch(`${API_BASE}${endpoint}`);
     const data = await res.json();
     testResult.value = { endpoint, data };
     fetchServerLogs();
@@ -1609,7 +1674,7 @@ async function submitContact() {
   contactError.value = '';
 
   try {
-    const res = await fetch(getApiUrl('/api/contact'), {
+    const res = await fetch(`${API_BASE}/api/contact`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

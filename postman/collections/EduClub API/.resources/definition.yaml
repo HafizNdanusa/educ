@@ -1,2 +1,2 @@
 $kind: collection
-description: Requests for the EduClub Express API. Start the app locally and run List Lessons before requests that use lessonId.
+description: Requests for every EduClub API route plus a missing-image 404 check. Select EduClub Local, run List Lessons first to populate lessonId, create an order before Get Order or Cancel Order, and use only a local or test deployment because create requests add records and Reset Lessons resets availability.

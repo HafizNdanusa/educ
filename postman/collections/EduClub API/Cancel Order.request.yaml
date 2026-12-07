@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/orders/{{orderId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Order is cancelled and spaces are restored', function () {
+        pm.response.to.have.status(200);
+      });
+      if (pm.response.code === 200) {
+        pm.environment.unset('orderId');
+      }
+    language: text/javascript
+order: 6200

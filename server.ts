@@ -33,7 +33,7 @@ interface LogEntry {
 const serverLogs: LogEntry[] = [];
 
 // ==========================================
-// 1. Logger Middleware (CST3145 Coursework)
+// 1. Logger Middleware (CST3144 Coursework)
 // ==========================================
 // Filter out internal Vite and asset noise from coursework logger
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -409,7 +409,7 @@ function createObjectId(): string {
 }
 
 // ==========================================
-// 4. REST API Endpoints (CST3145 Coursework)
+// 4. REST API Endpoints (CST3144 Coursework)
 // ==========================================
 
 // GET /api/lessons: Return all lessons in the collection
@@ -444,13 +444,23 @@ app.get('/api/lessons/search', async (req: Request, res: Response) => {
 
   if (atlasConnected && atlasDb) {
     try {
-      const regex = new RegExp(query, 'i');
+      const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escapedQuery, 'i');
       const matched = await atlasDb.collection('lessons').find({
         $or: [
           { subject: regex },
           { location: regex },
           { category: regex },
-          { description: regex }
+          { description: regex },
+          {
+            $expr: {
+              $regexMatch: {
+                input: { $toString: '$price' },
+                regex: escapedQuery,
+                options: 'i'
+              }
+            }
+          }
         ]
       }).toArray();
       return res.json(matched);
@@ -471,9 +481,36 @@ app.get('/api/lessons/search', async (req: Request, res: Response) => {
   res.json(matched);
 });
 
+// GET /api/lessons/:id: Return one lesson by ID
+app.get('/api/lessons/:id', async (req: Request, res: Response) => {
+  const lessonId = req.params.id;
+  if (atlasConnected) {
+    if (!atlasDb) {
+      return res.status(503).json({ error: 'The lesson database is temporarily unavailable.' });
+    }
+
+    try {
+      const lesson = await atlasDb.collection<LessonDocument>('lessons').findOne({ _id: lessonId });
+      if (!lesson) {
+        return res.status(404).json({ error: 'Lesson not found' });
+      }
+      return res.json(lesson);
+    } catch (error) {
+      console.error(`[MongoDB Atlas] Failed to find lesson ${lessonId}:`, error);
+      return res.status(500).json({ error: 'Unable to retrieve lesson right now. Please try again.' });
+    }
+  }
+
+  const lesson = db.lessons.find(existing => existing._id === lessonId);
+  if (!lesson) {
+    return res.status(404).json({ error: 'Lesson not found' });
+  }
+  return res.json(lesson);
+});
+
 // POST /api/orders: Save a new order document to the orders collection
 app.post('/api/orders', async (req: Request, res: Response) => {
-  const { name, phone, lessonIDs, items, totalPrice } = req.body;
+  const { name, phone, lessonIDs } = req.body;
 
   // Validation
   if (!name || typeof name !== 'string' || !/^[a-zA-Z\s]+$/.test(name.trim())) {
@@ -488,30 +525,175 @@ app.post('/api/orders', async (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Order must contain at least one lesson.' });
   }
 
-  const newOrder: OrderDocument = {
-    _id: createObjectId(),
-    name: name.trim(),
-    phone: phone.trim(),
-    lessonIDs,
-    items: Array.isArray(items) ? items : [],
-    totalPrice: Number(totalPrice) || 0,
-    totalSpaces: lessonIDs.length,
-    createdAt: new Date().toISOString()
-  };
-
-  db.orders.push(newOrder);
-  saveDatabase(db);
-
-  if (atlasConnected && atlasDb) {
-    try {
-      await atlasDb.collection('orders').insertOne({ ...newOrder } as any);
-      console.log(`[MongoDB Atlas] Order ${newOrder._id} saved to Atlas orders collection.`);
-    } catch (e) {
-      console.error('[MongoDB Atlas] Failed to save order to Atlas:', e);
-    }
+  if (lessonIDs.some(id => typeof id !== 'string' || !id.trim())) {
+    return res.status(400).json({ error: 'Each lesson ID must be a non-empty string.' });
   }
 
-  res.status(201).json({
+  const quantities = new Map<string, number>();
+  for (const lessonId of lessonIDs as string[]) {
+    quantities.set(lessonId, (quantities.get(lessonId) || 0) + 1);
+  }
+
+  const orderId = createObjectId();
+  const createdAt = new Date().toISOString();
+  let orderItems: OrderDocument['items'] = [];
+  let totalPrice = 0;
+  const updatedSpaces = new Map<string, number>();
+
+  if (atlasConnected) {
+    const connectedAtlasDb = atlasDb;
+    const connectedMongoClient = mongoClient;
+    if (!connectedAtlasDb || !connectedMongoClient) {
+      return res.status(503).json({ error: 'The lesson database is temporarily unavailable. Please try again.' });
+    }
+
+    const session = connectedMongoClient.startSession();
+    try {
+      await session.withTransaction(async () => {
+        orderItems = [];
+        totalPrice = 0;
+        updatedSpaces.clear();
+        const lessons = await connectedAtlasDb.collection<LessonDocument>('lessons')
+          .find({ _id: { $in: Array.from(quantities.keys()) } }, { session })
+          .toArray();
+        const lessonsById = new Map(lessons.map(lesson => [lesson._id, lesson]));
+
+        for (const [lessonId, quantity] of quantities) {
+          const lesson = lessonsById.get(lessonId);
+          if (!lesson) {
+            const error = new Error(`Lesson ${lessonId} was not found.`) as Error & { statusCode: number };
+            error.statusCode = 400;
+            throw error;
+          }
+          if (lesson.spaces < quantity) {
+            const error = new Error(`Not enough spaces are available for "${lesson.subject}".`) as Error & { statusCode: number };
+            error.statusCode = 400;
+            throw error;
+          }
+
+          const update = await connectedAtlasDb.collection<LessonDocument>('lessons').updateOne(
+            { _id: lessonId, spaces: { $gte: quantity } },
+            { $inc: { spaces: -quantity } },
+            { session }
+          );
+          if (update.modifiedCount !== 1) {
+            const error = new Error(`Not enough spaces are available for "${lesson.subject}".`) as Error & { statusCode: number };
+            error.statusCode = 400;
+            throw error;
+          }
+
+          orderItems.push({
+            lessonId,
+            subject: lesson.subject,
+            location: lesson.location,
+            price: lesson.price,
+            quantity
+          });
+          updatedSpaces.set(lessonId, lesson.spaces - quantity);
+          totalPrice += lesson.price * quantity;
+        }
+
+        const newOrder: OrderDocument = {
+          _id: orderId,
+          name: name.trim(),
+          phone: phone.trim(),
+          lessonIDs: [...lessonIDs],
+          items: orderItems,
+          totalPrice,
+          totalSpaces: lessonIDs.length,
+          createdAt
+        };
+        await connectedAtlasDb.collection<OrderDocument>('orders').insertOne(newOrder, { session });
+      });
+    } catch (error) {
+      console.error('[MongoDB Atlas] Failed to place order:', error);
+      const statusCode = error instanceof Error && 'statusCode' in error && typeof error.statusCode === 'number'
+        ? error.statusCode
+        : 500;
+      const message = statusCode === 400 && error instanceof Error
+        ? error.message
+        : 'Unable to place order right now. Please try again.';
+      return res.status(statusCode).json({ error: message });
+    } finally {
+      await session.endSession();
+    }
+
+    const newOrder: OrderDocument = {
+      _id: orderId,
+      name: name.trim(),
+      phone: phone.trim(),
+      lessonIDs: [...lessonIDs],
+      items: orderItems,
+      totalPrice,
+      totalSpaces: lessonIDs.length,
+      createdAt
+    };
+    for (const item of orderItems) {
+      const lesson = db.lessons.find(existing => existing._id === item.lessonId);
+      const spaces = updatedSpaces.get(item.lessonId);
+      if (lesson && spaces !== undefined) lesson.spaces = spaces;
+    }
+    db.orders.push(newOrder);
+    try {
+      saveDatabase(db);
+    } catch (error) {
+      console.error('[Database] Failed to save local order cache:', error);
+    }
+
+    return res.status(201).json({
+      message: 'Order created successfully',
+      orderId: newOrder._id,
+      order: newOrder
+    });
+  }
+
+  const lessonsById = new Map(db.lessons.map(lesson => [lesson._id, lesson]));
+  for (const [lessonId, quantity] of quantities) {
+    const lesson = lessonsById.get(lessonId);
+    if (!lesson) {
+      return res.status(400).json({ error: `Lesson ${lessonId} was not found.` });
+    }
+    if (lesson.spaces < quantity) {
+      return res.status(400).json({ error: `Not enough spaces are available for "${lesson.subject}".` });
+    }
+    orderItems.push({
+      lessonId,
+      subject: lesson.subject,
+      location: lesson.location,
+      price: lesson.price,
+      quantity
+    });
+    totalPrice += lesson.price * quantity;
+  }
+
+  const newOrder: OrderDocument = {
+    _id: orderId,
+    name: name.trim(),
+    phone: phone.trim(),
+    lessonIDs: [...lessonIDs],
+    items: orderItems,
+    totalPrice,
+    totalSpaces: lessonIDs.length,
+    createdAt
+  };
+  for (const item of orderItems) {
+    const lesson = lessonsById.get(item.lessonId)!;
+    lesson.spaces -= item.quantity;
+  }
+  db.orders.push(newOrder);
+  try {
+    saveDatabase(db);
+  } catch (error) {
+    console.error('[Database] Failed to save order:', error);
+    db.orders.pop();
+    for (const item of orderItems) {
+      const lesson = lessonsById.get(item.lessonId)!;
+      lesson.spaces += item.quantity;
+    }
+    return res.status(500).json({ error: 'Unable to save order right now. Please try again.' });
+  }
+
+  return res.status(201).json({
     message: 'Order created successfully',
     orderId: newOrder._id,
     order: newOrder
@@ -521,50 +703,89 @@ app.post('/api/orders', async (req: Request, res: Response) => {
 // PUT /api/lessons/:id: Update lesson attributes (e.g. decrement spaces)
 app.put('/api/lessons/:id', async (req: Request, res: Response) => {
   const lessonId = req.params.id;
-  const updates = req.body;
+  const updates = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+    ? req.body
+    : {};
+  const setFields: Partial<Pick<LessonDocument, 'spaces' | 'price' | 'location' | 'subject'>> = {};
+  const incrementFields: { spaces?: number } = {};
 
-  const lessonIndex = db.lessons.findIndex(l => l._id === lessonId);
-  if (lessonIndex === -1) {
-    return res.status(404).json({ error: 'Lesson not found' });
+  if (typeof updates.spaces === 'number' && Number.isFinite(updates.spaces)) {
+    setFields.spaces = updates.spaces;
+  }
+  if (typeof updates.price === 'number' && Number.isFinite(updates.price)) {
+    setFields.price = updates.price;
+  }
+  if (typeof updates.location === 'string') {
+    setFields.location = updates.location;
+  }
+  if (typeof updates.subject === 'string') {
+    setFields.subject = updates.subject;
+  }
+  if (typeof updates.$inc?.spaces === 'number' && Number.isFinite(updates.$inc.spaces)) {
+    if (setFields.spaces !== undefined) {
+      return res.status(400).json({ error: 'Use either spaces or $inc.spaces, not both.' });
+    }
+    incrementFields.spaces = updates.$inc.spaces;
   }
 
-  const lesson = db.lessons[lessonIndex];
-  let newSpaces = lesson.spaces;
+  if (atlasConnected) {
+    if (!atlasDb) {
+      return res.status(503).json({ error: 'The lesson database is temporarily unavailable.' });
+    }
 
-  // If updating spaces directly or decrementing
-  if (typeof updates.spaces === 'number') {
-    newSpaces = Math.max(0, updates.spaces);
-  } else if (typeof updates.$inc?.spaces === 'number') {
-    newSpaces = Math.max(0, lesson.spaces + updates.$inc.spaces);
-  }
-  lesson.spaces = newSpaces;
-
-  if (typeof updates.price === 'number') lesson.price = updates.price;
-  if (typeof updates.location === 'string') lesson.location = updates.location;
-  if (typeof updates.subject === 'string') lesson.subject = updates.subject;
-
-  saveDatabase(db);
-
-  if (atlasConnected && atlasDb) {
     try {
-      await atlasDb.collection('lessons').updateOne(
-        { _id: lessonId } as any,
-        {
-          $set: {
-            spaces: newSpaces,
-            ...(typeof updates.price === 'number' && { price: updates.price }),
-            ...(typeof updates.location === 'string' && { location: updates.location }),
-            ...(typeof updates.subject === 'string' && { subject: updates.subject })
-          }
-        }
+      const update: {
+        $set?: typeof setFields;
+        $inc?: typeof incrementFields;
+      } = {};
+      if (Object.keys(setFields).length > 0) update.$set = setFields;
+      if (Object.keys(incrementFields).length > 0) update.$inc = incrementFields;
+      if (!update.$set && !update.$inc) update.$set = {};
+
+      const lesson = await atlasDb.collection<LessonDocument>('lessons').findOneAndUpdate(
+        { _id: lessonId },
+        update,
+        { returnDocument: 'after' }
       );
-      console.log(`[MongoDB Atlas] Lesson ${lessonId} updated in Atlas.`);
-    } catch (e) {
-      console.error('[MongoDB Atlas] Failed to update lesson in Atlas:', e);
+      if (!lesson) {
+        return res.status(404).json({ error: 'Lesson not found' });
+      }
+
+      const localLesson = db.lessons.find(existing => existing._id === lessonId);
+      if (localLesson) Object.assign(localLesson, lesson);
+      try {
+        saveDatabase(db);
+      } catch (error) {
+        console.error('[Database] Failed to save local lesson cache:', error);
+      }
+
+      return res.json({
+        message: 'Lesson updated successfully',
+        lesson
+      });
+    } catch (error) {
+      console.error(`[MongoDB Atlas] Failed to update lesson ${lessonId}:`, error);
+      return res.status(500).json({ error: 'Unable to update lesson right now. Please try again.' });
     }
   }
 
-  res.json({
+  const lesson = db.lessons.find(existing => existing._id === lessonId);
+  if (!lesson) {
+    return res.status(404).json({ error: 'Lesson not found' });
+  }
+
+  Object.assign(lesson, setFields);
+  if (incrementFields.spaces !== undefined) {
+    lesson.spaces = Math.max(0, lesson.spaces + incrementFields.spaces);
+  }
+  try {
+    saveDatabase(db);
+  } catch (error) {
+    console.error(`[Database] Failed to save lesson ${lessonId}:`, error);
+    return res.status(500).json({ error: 'Unable to update lesson right now. Please try again.' });
+  }
+
+  return res.json({
     message: 'Lesson updated successfully',
     lesson
   });
@@ -581,6 +802,146 @@ app.get('/api/orders', async (req: Request, res: Response) => {
     }
   }
   res.json(db.orders);
+});
+
+// GET /api/orders/:id: Return one order by ID
+app.get('/api/orders/:id', async (req: Request, res: Response) => {
+  const orderId = req.params.id;
+  if (atlasConnected) {
+    if (!atlasDb) {
+      return res.status(503).json({ error: 'The order database is temporarily unavailable.' });
+    }
+
+    try {
+      const order = await atlasDb.collection<OrderDocument>('orders').findOne({ _id: orderId });
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      return res.json(order);
+    } catch (error) {
+      console.error(`[MongoDB Atlas] Failed to find order ${orderId}:`, error);
+      return res.status(500).json({ error: 'Unable to retrieve order right now. Please try again.' });
+    }
+  }
+
+  const order = db.orders.find(existing => existing._id === orderId);
+  if (!order) {
+    return res.status(404).json({ error: 'Order not found' });
+  }
+  return res.json(order);
+});
+
+// DELETE /api/orders/:id: Cancel an order and restore its lesson spaces
+app.delete('/api/orders/:id', async (req: Request, res: Response) => {
+  const orderId = req.params.id;
+  const localOrderIndex = db.orders.findIndex(order => order._id === orderId);
+  let order = localOrderIndex >= 0 ? db.orders[localOrderIndex] : null;
+  let atlasOrder: OrderDocument | null = null;
+  const connectedAtlasDb = atlasConnected ? atlasDb : null;
+  const connectedMongoClient = atlasConnected ? mongoClient : null;
+
+  if (connectedAtlasDb) {
+    try {
+      atlasOrder = await connectedAtlasDb.collection<OrderDocument>('orders').findOne({ _id: orderId });
+      if (atlasOrder) order = atlasOrder;
+    } catch (error) {
+      console.error('[MongoDB Atlas] Failed to find order for cancellation:', error);
+      return res.status(500).json({ error: 'Unable to cancel booking right now. Please try again.' });
+    }
+  }
+
+  if (!order) {
+    return res.status(404).json({ error: 'Booking not found or already cancelled.' });
+  }
+
+  const spacesByLesson = new Map<string, number>();
+  if (Array.isArray(order.items) && order.items.length > 0) {
+    for (const item of order.items) {
+      if (!item.lessonId || !Number.isInteger(item.quantity) || item.quantity < 1) {
+        return res.status(500).json({ error: 'Booking details are invalid; lesson spaces were not changed.' });
+      }
+      spacesByLesson.set(item.lessonId, (spacesByLesson.get(item.lessonId) || 0) + item.quantity);
+    }
+  } else if (Array.isArray(order.lessonIDs)) {
+    for (const lessonId of order.lessonIDs) {
+      spacesByLesson.set(lessonId, (spacesByLesson.get(lessonId) || 0) + 1);
+    }
+  }
+
+  if (spacesByLesson.size === 0) {
+    return res.status(500).json({ error: 'Booking has no lesson details; lesson spaces were not changed.' });
+  }
+
+  if (connectedAtlasDb && connectedMongoClient) {
+    const session = connectedMongoClient.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const currentOrder = await connectedAtlasDb.collection<OrderDocument>('orders')
+          .findOne({ _id: orderId }, { session });
+        if (atlasOrder && !currentOrder) {
+          throw new Error('Booking not found or already cancelled.');
+        }
+
+        for (const [lessonId, quantity] of spacesByLesson) {
+          const lesson = await connectedAtlasDb.collection<LessonDocument>('lessons')
+            .findOne({ _id: lessonId }, { session });
+          if (!lesson) {
+            throw new Error(`Lesson ${lessonId} for this booking was not found.`);
+          }
+          await connectedAtlasDb.collection<LessonDocument>('lessons').updateOne(
+            { _id: lessonId },
+            { $set: { spaces: Math.min(lesson.spaces + quantity, lesson.initialSpaces) } },
+            { session }
+          );
+        }
+
+        if (currentOrder) {
+          const deletion = await connectedAtlasDb.collection<OrderDocument>('orders')
+            .deleteOne({ _id: orderId }, { session });
+          if (deletion.deletedCount !== 1) {
+            throw new Error('Booking could not be removed.');
+          }
+        }
+      });
+    } catch (error) {
+      console.error(`[MongoDB Atlas] Failed to cancel order ${orderId}:`, error);
+      const message = error instanceof Error ? error.message : 'Unable to cancel booking right now. Please try again.';
+      const status = message === 'Booking not found or already cancelled.' ? 404 : 500;
+      return res.status(status).json({ error: message });
+    } finally {
+      await session.endSession();
+    }
+  } else if (connectedAtlasDb) {
+    return res.status(500).json({ error: 'Unable to cancel booking right now. Please try again.' });
+  } else if (!connectedAtlasDb) {
+    for (const lessonId of spacesByLesson.keys()) {
+      if (!db.lessons.some(lesson => lesson._id === lessonId)) {
+        return res.status(404).json({ error: `Lesson ${lessonId} for this booking was not found.` });
+      }
+    }
+  }
+
+  for (const [lessonId, quantity] of spacesByLesson) {
+    const lesson = db.lessons.find(existing => existing._id === lessonId);
+    if (lesson) {
+      lesson.spaces = Math.min(lesson.spaces + quantity, lesson.initialSpaces);
+    }
+  }
+  if (localOrderIndex >= 0) {
+    db.orders.splice(localOrderIndex, 1);
+  }
+
+  try {
+    saveDatabase(db);
+  } catch (error) {
+    console.error(`[Database] Failed to save cancellation for order ${orderId}:`, error);
+    return res.status(500).json({ error: 'Booking was cancelled, but local data could not be saved.' });
+  }
+
+  return res.json({
+    message: 'Booking cancelled successfully. Spaces have been restored.',
+    orderId
+  });
 });
 
 // POST /api/contact: Submit a contact inquiry / message
@@ -748,6 +1109,7 @@ async function startServer() {
 
   if (fs.existsSync(indexHtmlPath)) {
     console.log(`Serving pre-bundled application from ${distPath}`);
+    app.use('/educ', express.static(distPath));
     app.use(express.static(distPath));
     app.get('*', (req: Request, res: Response, next: NextFunction) => {
       if (req.originalUrl.startsWith('/api') || req.originalUrl.startsWith('/images')) {

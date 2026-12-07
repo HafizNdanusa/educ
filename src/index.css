@@ -1,1 +1,114 @@
 @import "tailwindcss";
+
+html,
+body,
+#app {
+  width: 100%;
+  min-width: 320px;
+}
+
+main,
+main > div,
+main article {
+  min-width: 0;
+}
+
+main img {
+  max-width: 100%;
+}
+
+main button:not(.absolute),
+header button,
+footer button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+main input,
+main select,
+main textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+main article > div:last-child {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+main article [class~="items-center"][class~="gap-1.5"] {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 639px) {
+  header > div {
+    gap: 0.5rem;
+  }
+
+  header > div > a {
+    min-width: 0;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+  }
+
+  header > div > div {
+    gap: 0.5rem;
+  }
+
+  header button[title="Shopping Cart"] {
+    gap: 0.35rem;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.75rem;
+  }
+
+  section#activities-section > div > div:first-child > div:first-child {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: visible;
+    flex-wrap: wrap;
+  }
+
+  section#activities-section .bg-slate-100.rounded-lg {
+    flex-wrap: wrap;
+  }
+
+  section#activities-section .bg-slate-100.rounded-lg button {
+    flex: 1 1 auto;
+  }
+
+  main .divide-y > div {
+    flex-wrap: wrap;
+  }
+
+  main .divide-y > div > div:first-child,
+  main .divide-y > div > div:last-child {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  main .divide-y > div > div:last-child {
+    justify-content: space-between;
+  }
+
+  footer > div > div:last-child {
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  section#activities-section > div > div:first-child > div:first-child {
+    overflow-x: visible;
+    flex-wrap: wrap;
+  }
+
+  main .divide-y > div > div:first-child {
+    flex: 1 1 260px;
+    min-width: 0;
+  }
+
+  main .divide-y > div > div:last-child {
+    flex: 0 1 auto;
+  }
+}

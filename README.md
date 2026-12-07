@@ -1,33 +1,116 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# EduClub
 
-## Run Locally
+EduClub is a Vue frontend and Express API for browsing after-school lessons and managing bookings.
 
+## Project links
 
+- GitHub repository: https://github.com/HafizNdanusa/educ
+- GitHub Pages site: https://hafizndanusa.github.io/educ/
+- Render API: https://educ-zdgo.onrender.com
 
+## Run locally with npm
 
-1. Install dependencies:
-   `npm install`
-2. Set `GEMINI_API_KEY` and `MONGODB_URI` in [.env](.env), using [.env.example](.env.example) as a template
-3. Run the app:
-   `npm run dev`
+Requirements: Node.js and npm.
+
+```powershell
+npm install
+npm run dev
+```
+
+The app and API are served at http://localhost:3000. The server uses local JSON data when MongoDB Atlas is unavailable. To connect Atlas, create a local `.env` file and set `MONGODB_URI`; set `GEMINI_API_KEY` as well if using the Gemini-backed features. Keep secrets out of source control.
+
+For a production frontend build:
+
+```powershell
+npm install --include=dev
+npm run build
+```
+
+To run the built app with the server:
+
+```powershell
+npm start
+```
+
+## REST API
+
+All API routes are relative to the server origin (local: `http://localhost:3000`; deployed: `https://educ-zdgo.onrender.com`). JSON request bodies use `Content-Type: application/json`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/lessons` | List lessons and current availability. |
+| GET | `/api/lessons/search?q={query}` | Search lessons by subject, location, category, description, or price. |
+| GET | `/api/lessons/:id` | Retrieve one lesson by ID. |
+| POST | `/api/orders` | Place a booking. Server validates available spaces and calculates the total from stored lesson prices. |
+| PUT | `/api/lessons/:id` | Update a lesson’s spaces, price, location, or subject. |
+| GET | `/api/orders` | List orders. |
+| GET | `/api/orders/:id` | Retrieve one order by ID. |
+| DELETE | `/api/orders/:id` | Cancel a booking and restore its reserved lesson spaces. |
+| POST | `/api/contact` | Submit a contact inquiry. |
+| GET | `/api/contact` | List contact inquiries. |
+| POST | `/api/lessons/reset` | Reset lesson availability to its initial spaces (testing only). |
+| GET | `/api/logs` | Read recent server request logs. |
+| GET | `/api/health` | Check server and database health/statistics. |
+
+### Example request bodies
+
+Place an order by passing one lesson ID per reserved space. Repeat an ID to reserve multiple spaces in the same lesson. `items` and `totalPrice` are calculated by the server and should not be sent.
+
+```json
+{
+  "name": "Postman Tester",
+  "phone": "5551234567",
+  "lessonIDs": ["65f1a011a84f3c0018a10001"]
+}
+```
+
+Update lesson fields using only the supported fields. Use either an absolute `spaces` value or an increment/decrement via `$inc.spaces`, not both.
+
+```json
+{
+  "spaces": 5,
+  "price": 25,
+  "location": "Hendon",
+  "subject": "Mathematics & Olympiad"
+}
+```
+
+Alternatively, update availability atomically:
+
+```json
+{
+  "$inc": {
+    "spaces": -1
+  }
+}
+```
+
+Submit a contact inquiry:
+
+```json
+{
+  "name": "Postman Tester",
+  "email": "postman@example.com",
+  "phone": "5551234567",
+  "subject": "Enrolment Assistance",
+  "message": "Please tell me more about the next lesson cohort."
+}
+```
+
+GET, DELETE, and reset requests do not require a JSON request body. Lesson and order detail routes take their ID in the path. Search takes the `q` query parameter.
+
+### Images
+
+Lesson images are served under `/images/:filename` (for example, `/images/robotics.jpg`). An unknown image path returns `404`.
+
+## Test with Postman
+
+The collection and local environment are in [`postman/`](./postman/). Select the `EduClub Local` environment and run `List Lessons` first to populate `lessonId`. Run `Create Order` before `Get Order` and `Cancel Order`. Creating orders or contact inquiries writes records, and `Reset Lessons` changes availability; use local or dedicated test data rather than production.
+
+## Deploy to Render
+
+Create a Blueprint from this repository in Render. [`render.yaml`](./render.yaml) configures the Node web service. Provide `MONGODB_URI` and `GEMINI_API_KEY` in Render’s environment settings; do not commit secrets.
 
 ## Generative AI Declaration
 
 See the separate [Generative AI Declaration](GENAI_DECLARATION.md).
-
-## Deploy to Render
-
-Create a new Blueprint from this repository in Render. The [render.yaml](render.yaml) configures the Node web service; provide `MONGODB_URI` and `GEMINI_API_KEY` when prompted or in the service's Environment settings. Keep these values in Render's environment settings, not in the repository.
-
-## Test with Postman
-
-The [EduClub API collection](postman/collections/EduClub%20API/.resources/definition.yaml) and [EduClub Local environment](postman/environments/EduClub%20Local.environment.yaml) are registered in the Postman workspace's Local View. Start the app with `npm run dev`, select the `EduClub Local` environment, then send `List Lessons` first to populate `lessonId`. The order and contact requests create records, so use the local environment or a dedicated test deployment rather than production data.
-### github source links
-https://github.com/HafizNdanusa/educ
-https://github.com/HafizNdanusa/educ/tree/main/src
-https://github.com/HafizNdanusa/educ/blob/main/server.ts
-https://hafizndanusa.github.io/educ/
-https://educ-zdgo.onrender.com
-https://educ-zdgo.onrender.com/lessions
